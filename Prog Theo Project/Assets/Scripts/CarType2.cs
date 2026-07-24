@@ -13,15 +13,15 @@ public class CarType2 : CarBase
         collisionCount = 0;
     }
 
-    public override void Move()
+    protected override bool TrySwitchLane(bool moveRight)
     {
         // Prevent moving while in the air
         if (isJumping)
         {
-            return;
+            return false;
         }
 
-        base.Move(); // Polymorphism: This overrides the Move behavior with an additional check
+        return base.TrySwitchLane(moveRight);
     }
 
     public override void OnCollisionEnter(Collision collision)
@@ -65,5 +65,6 @@ public class CarType2 : CarBase
     {
         Move();
         Jump();
+        HandleTouchInput();
     }
 }
