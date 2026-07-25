@@ -29,6 +29,8 @@ public class GameStateManager : MonoBehaviour
     private void Awake()
     {
 
+        ConfigureHandheldDisplay();
+
         if (Instance == null)
         {
             Instance = this;
@@ -41,6 +43,20 @@ public class GameStateManager : MonoBehaviour
             Destroy(this.gameObject);
         }
         highScoreManager = GetComponent<HighScoreManager>();
+    }
+
+    private static void ConfigureHandheldDisplay()
+    {
+        if (SystemInfo.deviceType != DeviceType.Handheld)
+        {
+            return;
+        }
+
+        Screen.autorotateToPortrait = false;
+        Screen.autorotateToPortraitUpsideDown = false;
+        Screen.autorotateToLandscapeLeft = true;
+        Screen.autorotateToLandscapeRight = true;
+        Screen.orientation = ScreenOrientation.AutoRotation;
     }
 
     private void OnDestroy()

@@ -10,12 +10,18 @@ public abstract class CarBase : MonoBehaviour
     [SerializeField] private ParticleSystem explosionParticle;
     [SerializeField] private AudioClip jumpSound;
     [SerializeField] private AudioClip crashSound;
+    [Header("Touch Controls")]
+    [SerializeField, Range(0.02f, 0.25f)] private float swipeDistanceScreenFraction = 0.08f;
     private AudioSource playerSound;
     private ParticleSystem explosionParticleInstance;
+    private Rigidbody carRigidbody;
+    private Vector2 touchStartPosition;
+    private bool isTrackingTouch;
 
     void Awake()
     {
         playerSound = GetComponent<AudioSource>();
+        carRigidbody = GetComponent<Rigidbody>();
         explosionParticleInstance = Instantiate(explosionParticle, transform.position, Quaternion.identity);
         explosionParticleInstance.transform.SetParent(transform);
         explosionParticleInstance.gameObject.SetActive(false);
@@ -23,12 +29,28 @@ public abstract class CarBase : MonoBehaviour
 
     public virtual void Jump()
     {
-        if (Input.GetKeyDown(KeyCode.Space) && !isJumping && GameStateManager.Instance.isGameOver == false)
+        if (Input.GetKeyDown(KeyCode.Space))
         {
-            GetComponent<Rigidbody>().AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
-            isJumping = true;
+            TryJump();
+        }
+    }
+
+    protected bool TryJump()
+    {
+        if (isJumping || !CanAcceptGameplayInput() || carRigidbody == null)
+        {
+            return false;
+        }
+
+        carRigidbody.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+        isJumping = true;
+
+        if (playerSound != null && jumpSound != null)
+        {
             playerSound.PlayOneShot(jumpSound, 3);
         }
+
+        return true;
     }
 
     public virtual void OnCollisionEnter(Collision collision)
@@ -108,13 +130,76 @@ public abstract class CarBase : MonoBehaviour
 
     public virtual void Move()
     {
-        if (Input.GetKeyDown(KeyCode.LeftArrow) && GameStateManager.Instance.isGameOver == false)
+        if (Input.GetKeyDown(KeyCode.LeftArrow))
         {
-            SwitchLane(false); // Polymorphism: Subclasses can change how this method works
+            TrySwitchLane(false);
         }
-        else if (Input.GetKeyDown(KeyCode.RightArrow) && GameStateManager.Instance.isGameOver == false)
+        else if (Input.GetKeyDown(KeyCode.RightArrow))
         {
-            SwitchLane(true);
+            TrySwitchLane(true);
         }
+    }
+
+    public void HandleTouchInput()
+    {
+        if (!CanAcceptGameplayInput() || Input.touchCount == 0)
+        {
+            return;
+        }
+
+        Touch touch = Input.GetTouch(0);
+
+        if (touch.phase == TouchPhase.Began)
+        {
+            isTrackingTouch = true;
+            touchStartPosition = touch.position;
+            return;
+        }
+
+        if (touch.phase == TouchPhase.Canceled)
+        {
+            isTrackingTouch = false;
+            return;
+        }
+
+        if (touch.phase != TouchPhase.Ended || !isTrackingTouch)
+        {
+            return;
+        }
+
+        isTrackingTouch = false;
+        Vector2 gesture = touch.position - touchStartPosition;
+        float swipeThreshold = Mathf.Max(48f, Mathf.Min(Screen.width, Screen.height) * swipeDistanceScreenFraction);
+
+        if (gesture.magnitude < swipeThreshold)
+        {
+            TryJump();
+            return;
+        }
+
+        if (Mathf.Abs(gesture.x) > Mathf.Abs(gesture.y))
+        {
+            TrySwitchLane(gesture.x > 0f);
+        }
+        else if (gesture.y > swipeThreshold)
+        {
+            TryJump();
+        }
+    }
+
+    protected virtual bool TrySwitchLane(bool moveRight)
+    {
+        if (!CanAcceptGameplayInput())
+        {
+            return false;
+        }
+
+        SwitchLane(moveRight);
+        return true;
+    }
+
+    private bool CanAcceptGameplayInput()
+    {
+        return GameStateManager.Instance != null && !GameStateManager.Instance.isGameOver;
     }
 }
